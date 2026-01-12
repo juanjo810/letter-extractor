@@ -1,5 +1,6 @@
 import xml.etree.ElementTree as ET
 from pathlib import Path
+import argparse
 
 # ---------------------------
 # EXTRACCIÓN DESDE <words>
@@ -78,9 +79,9 @@ def extraer_letra_xml(xml_path):
 # ESCRITURA A TXT
 # ---------------------------
 
-def escribir_txt(ruta_xml, versos):
+def escribir_txt(ruta_xml, versos, dir_salida):
     ruta_base = Path(ruta_xml).stem
-    ruta_txt = f"{ruta_base}.txt"
+    ruta_txt = dir_salida / f"{ruta_base}.txt"
 
     with open(ruta_txt, "w", encoding="utf-8") as f:
         for verso in versos:
@@ -89,8 +90,54 @@ def escribir_txt(ruta_xml, versos):
     return ruta_txt
 
 
+def procesar_xml(ruta_entrada, dir_salida):
+    """Procesa un fichero o directorio XML"""
+    dir_salida.mkdir(parents=True, exist_ok=True)
+    
+    if ruta_entrada.is_file() and ruta_entrada.suffix.lower() in ['.xml']:
+        # Fichero único
+        print(f"📄 Procesando {ruta_entrada}")
+        try:
+            versos = extraer_letra_xml(ruta_entrada)
+            if versos:
+                salida = escribir_txt(ruta_entrada, versos, dir_salida)
+                print(f"✅ {salida}")
+            else:
+                print(f"⚠️ Sin versos en {ruta_entrada}")
+        except ET.ParseError as e:
+            print(f"❌ Error parseando {ruta_entrada}: {e}")
+            
+    elif ruta_entrada.is_dir():
+        # Directorio: buscar todos los .xml recursivamente
+        print(f"📁 Procesando directorio {ruta_entrada}")
+        xml_files = list(ruta_entrada.rglob("*.xml"))
+        print(f"🔍 Encontrados {len(xml_files)} ficheros XML")
+        
+        for xml_file in xml_files:
+            print(f"📄 Procesando {xml_file}")
+            try:
+                versos = extraer_letra_xml(xml_file)
+                if versos:
+                    salida = escribir_txt(xml_file, versos, dir_salida)
+                    print(f"✅ {salida}")
+                else:
+                    print(f"⚠️ Sin versos en {xml_file}")
+            except ET.ParseError as e:
+                print(f"❌ Error parseando {xml_file}: {e}")
+    else:
+        print(f"❌ {ruta_entrada} no es fichero XML válido ni directorio")
+
+
 if __name__ == "__main__":
-    xml_path = "../MX-1951-00-VM-00002.musicxml.xml"
-    versos = extraer_letra_xml(xml_path)
-    salida = escribir_txt(xml_path, versos)
-    print(f"✅ Archivo generado: {salida}")
+    parser = argparse.ArgumentParser(description="Extrae letras de ficheros MusicXML")
+    parser.add_argument("entrada", help="Fichero XML o directorio")
+    parser.add_argument("-o", "--salida", default="lyrics_extraidos", 
+                       help="Directorio de salida (default: lyrics_extraidos)")
+    
+    args = parser.parse_args()
+    
+    ruta_entrada = Path(args.entrada).resolve()
+    dir_salida = Path(args.salida).resolve()
+    
+    procesar_xml(ruta_entrada, dir_salida)
+    print("🎉 ¡Proceso completado!")
