@@ -1,7 +1,7 @@
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from sympy import root
+import argparse
 
 NS = {"mei": "http://www.music-encoding.org/ns/mei"}
 
@@ -84,9 +84,9 @@ def extraer_versos_mei(ruta_mei):
     return versos_por_estrofa
 
 
-def escribir_txt(ruta_mei, versos_por_estrofa):
-    ruta_mei = Path(ruta_mei)
-    ruta_txt = ruta_mei.with_suffix(".txt")
+def escribir_txt(ruta_mei, versos_por_estrofa, dir_salida):
+    ruta_base = Path(ruta_mei).stem
+    ruta_txt = dir_salida / f"{ruta_base}.txt"
 
     with open(ruta_txt, "w", encoding="utf-8") as f:
         for estrofa_id, versos in sorted(versos_por_estrofa.items()):
@@ -96,13 +96,48 @@ def escribir_txt(ruta_mei, versos_por_estrofa):
 
     return ruta_txt
 
+def procesar_mei(ruta_entrada, dir_salida):
+    """Procesa un fichero o directorio MEI"""
+    dir_salida.mkdir(parents=True, exist_ok=True)
+    
+    if ruta_entrada.is_file() and ruta_entrada.suffix.lower() == '.mei':
+        # Fichero único
+        print(f"📄 Procesando {ruta_entrada}")
+        versos = extraer_versos_mei(ruta_entrada)
+        if versos:
+            salida = escribir_txt(ruta_entrada, versos, dir_salida)
+            print(f"✅ {salida}")
+        else:
+            print(f"⚠️ Sin versos en {ruta_entrada}")
+            
+    elif ruta_entrada.is_dir():
+        # Directorio: buscar todos los .mei recursivamente
+        print(f"📁 Procesando directorio {ruta_entrada}")
+        mei_files = list(ruta_entrada.rglob("*.mei"))
+        print(f"🔍 Encontrados {len(mei_files)} ficheros MEI")
+        
+        for mei_file in mei_files:
+            print(f"📄 Procesando {mei_file}")
+            versos = extraer_versos_mei(mei_file)
+            if versos:
+                salida = escribir_txt(mei_file, versos, dir_salida)
+                print(f"✅ {salida}")
+            else:
+                print(f"⚠️ Sin versos en {mei_file}")
+    else:
+        print(f"❌ {ruta_entrada} no es fichero MEI válido ni directorio")
+
 
 if __name__ == "__main__":
-    ruta = "../PT-1999-XX-DM-024.mei"
-    versos = extraer_versos_mei(ruta)
-
-    if not versos:
-        print("⚠️ No se extrajeron versos")
-    else:
-        salida = escribir_txt(ruta, versos)
-        print(f"✅ Texto generado en: {salida}")
+    parser = argparse.ArgumentParser(description="Extrae versos de ficheros MEI")
+    parser.add_argument("entrada", help="Fichero MEI o directorio")
+    parser.add_argument("-o", "--salida", default="versos_extraidos", 
+                       help="Directorio de salida (default: versos_extraidos)")
+    
+    args = parser.parse_args()
+    
+    ruta_entrada = Path(args.entrada).resolve()
+    dir_salida = Path(args.salida).resolve()
+    
+    procesar_mei(ruta_entrada, dir_salida)
+    print("🎉 ¡Proceso completado!")
