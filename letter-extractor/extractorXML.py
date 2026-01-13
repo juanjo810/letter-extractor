@@ -32,32 +32,42 @@ def separar_guiones(palabra):
 
 def extraer_desde_lyrics(root):
     versos = []
-    verso_actual = []
-    palabra_actual = ""
+    estados_estrofa = {}
 
     for lyric in root.iter("lyric"):
+        lyric_num = lyric.attrib.get("number")
+        if lyric_num:
+            estrofa_id = int(lyric_num)
+            if estrofa_id not in estados_estrofa:
+                estados_estrofa[estrofa_id] = {
+                    "verso_actual": [],
+                    "palabra_actual": ""
+                }
+            
         syllabic = lyric.findtext("syllabic")
         texto = lyric.findtext("text")
 
         if not texto:
             continue
-
+        
+        estado = estados_estrofa[estrofa_id]        
         if syllabic == "single":
-            verso_actual.extend(separar_guiones(texto))
+            estado["verso_actual"].extend(separar_guiones(texto))
 
         elif syllabic == "begin":
-            palabra_actual = texto
+            estado["palabra_actual"] = texto
 
         elif syllabic == "middle":
-            palabra_actual += texto
+            estado["palabra_actual"] += texto
 
         elif syllabic == "end":
-            palabra_actual += texto
-            verso_actual.extend(separar_guiones(palabra_actual))
-            palabra_actual = ""
+            estado["palabra_actual"] += texto
+            estado["verso_actual"].extend(separar_guiones(estado["palabra_actual"]))
+            estado["palabra_actual"] = ""
 
-    if verso_actual:
-        versos.append(" ".join(verso_actual))
+    for estrofa_id, estado in estados_estrofa.items():
+        if estado["verso_actual"]:
+            versos.append(" ".join(estado["verso_actual"]))
 
     return versos
 
